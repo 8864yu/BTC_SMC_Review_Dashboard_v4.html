@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BTC SMC 交易復盤日誌 v4</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--sub:#0f172a99;--bd:#334155;--tx:#f8fafc;--mu:#94a3b8;--bl:#38bdf8;--rd:#ef4444;--gn:#10b981}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans TC",sans-serif}
+body{background:var(--bg);color:var(--tx);display:flex;min-height:100vh;font-size:14px}
+.side{width:240px;background:#0b1120;border-right:1px solid var(--bd);padding:14px;display:flex;flex-direction:column;gap:10px;flex-shrink:0}
+.btn{background:var(--card);color:var(--tx);border:1px solid var(--bd);padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px}
+.btn:hover{border-color:var(--bl)}
+.btn-p{background:var(--bl);color:#0f172a;font-weight:700;border:none}
+.list{display:flex;flex-direction:column;gap:6px;overflow-y:auto;flex:1}
+.item{padding:8px 10px;border-radius:6px;border:1px solid var(--bd);background:var(--card);cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+.item.act{border-color:var(--bl);background:#1e3a5f}
+.main{flex:1;padding:18px;max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:14px;overflow-x:hidden}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px}
+.top-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.tag{background:var(--sub);border:1px solid var(--bd);padding:4px 8px;border-radius:6px;display:flex;align-items:center;gap:4px;color:var(--mu)}
+.tag input,.tag select{background:transparent;border:none;color:var(--tx);font-weight:600;outline:none;font-size:13px}
+.tag input::placeholder{color:#64748b;font-weight:400}
+.tag select option{background:var(--card);color:var(--tx)}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
+th,td{padding:8px 10px;border-bottom:1px solid var(--bd);text-align:left}
+th{color:var(--mu);background:#0f172a80}
+tr:hover td{background:#33415555;cursor:pointer}
+.win{color:var(--gn);font-weight:700}
+.loss{color:var(--rd);font-weight:700}
+.steps{display:flex;flex-direction:column;gap:10px}
+.step{display:grid;grid-template-columns:1fr 1.2fr;gap:12px;background:var(--sub);border:1px solid var(--bd);border-radius:8px;padding:10px;align-items:center}
+@media(max-width:800px){body{flex-direction:column}.side{width:100%}.step{grid-template-columns:1fr}}
+.step textarea{width:100%;background:var(--card);border:1px solid var(--bd);border-radius:6px;color:var(--tx);padding:8px;resize:vertical;min-height:70px;margin-top:6px}
+.img-box{border:1px dashed var(--bd);border-radius:8px;min-height:130px;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;overflow:hidden;background:#0b1120}
+.img-box:hover{border-color:var(--bl)}
+.img-box img{max-width:100%;max-height:220px;object-fit:contain;display:none}
+.img-tools{position:absolute;top:6px;right:6px;display:none;gap:4px}
+.img-box.has img{display:block}
+.img-box.has .ph{display:none}
+.img-box.has .img-tools{display:flex}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.box{background:var(--sub);border:1px solid var(--bd);padding:8px 10px;border-radius:6px}
+.box label{display:block;font-size:12px;color:var(--mu)}
+.box input{width:100%;background:transparent;border:none;border-bottom:1px solid var(--bd);color:var(--tx);font-weight:700;font-size:14px;padding:2px 0;outline:none}
+#lb{position:fixed;inset:0;background:#000000e6;display:none;align-items:center;justify-content:center;z-index:99;flex-direction:column}
+#lb img{max-width:90vw;max-height:85vh;transition:transform .1s}
+.hide{display:none!important}
+@media print{.side,.no-print{display:none!important}body{background:#fff;color:#000}.card,.step,.box{background:#fff;border-color:#ccc;color:#000}}
+</style>
+</head>
+<body>
+<div class="side no-print">
+  <button class="btn btn-p" onclick="addRec()">+ 新增復盤紀錄</button>
+  <div style="display:flex;gap:6px">
+    <button class="btn" style="flex:1" onclick="exportJSON()">匯出 JSON</button>
+    <button class="btn" style="flex:1" onclick="document.getElementById('imp').click()">匯入 JSON</button>
+    <input type="file" id="imp" accept=".json" class="hide" onchange="importJSON(this)">
+  </div>
+  <div class="list" id="sideList"></div>
+</div>
+
+<div class="main">
+  <div class="card top-bar no-print">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button class="btn btn-p" onclick="toggleTable()">📊 橫式總覽列表（無圖片版）</button>
+      <span style="color:var(--mu);font-size:12px">提示：滑鼠移至任一步驟圖框按 Ctrl+V 可直接貼圖，點擊圖片可放大</span>
+    </div>
+    <button class="btn" onclick="window.print()">🖨️ 列印 / PDF</button>
+  </div>
+
+  <!-- 橫式純文字列表區塊 -->
+  <div class="card" id="tableCard">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+      <strong>📋 歷史交易橫式列表（純文字版）</strong>
+      <div style="display:flex;gap:6px">
+        <select id="fltStrat" class="btn" onchange="renderTable()"><option value="">全部策略</option></select>
+        <select id="fltSess" class="btn" onchange="renderTable()">
+          <option value="">全部時段</option>
+          <option value="1H➔5M">1H➔5M</option>
+          <option value="4H➔15M">4H➔15M</option>
+          <option value="15M➔1M">15M➔1M</option>
+        </select>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>日期</th><th>幣種</th><th>策略名稱</th><th>時段</th><th>方向</th><th>進場</th><th>止損</th><th>止盈</th><th>預期RR</th><th>實際R</th><th>損益($)</th><th>結果</th></tr>
+        </thead>
+        <tbody id="tblBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 單筆復盤詳情 -->
+  <div class="card">
+    <div class="top-bar">
+      <input id="fTitle" style="background:transparent;border:none;color:var(--tx);font-size:18px;font-weight:700;outline:none;width:60%" oninput="saveCur()">
+      <div style="display:flex;gap:8px">
+        <select id="fRes" class="btn" onchange="saveCur()">
+          <option value="SL">❌ 觸及止損 (SL)</option>
+          <option value="TP">✅ 達成止盈 (TP)</option>
+          <option value="BE">🛡️ 保本出場 (BE)</option>
+        </select>
+        <button class="btn no-print" style="color:var(--rd)" onclick="delCur()">刪除</button>
+      </div>
+    </div>
+    <div class="tags">
+      <div class="tag">📅 日期:<input type="date" id="fDate" onchange="saveCur()"></div>
+      <div class="tag">🪙 幣種:<input id="fPair" style="width:90px" oninput="saveCur()"></div>
+      <div class="tag">🎯 策略名稱:<input id="fStrat" style="width:130px" placeholder="請自行輸入策略名稱" oninput="saveCur()"></div>
+      <div class="tag">🕒 時段:
+        <select id="fSess" onchange="saveCur()">
+          <option value="1H➔5M">1H➔5M</option>
+          <option value="4H➔15M">4H➔15M</option>
+          <option value="15M➔1M">15M➔1M</option>
+        </select>
+      </div>
+      <div class="tag">🧭 方向:
+        <select id="fDir" onchange="saveCur()">
+          <option value="空">空 (Short)</option>
+          <option value="多">多 (Long)</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong style="color:var(--bl);display:block;margin-bottom:8px">💰 點位與風控計算</strong>
+    <div class="grid4">
+      <div class="box"><label>進場價 (Entry)</label><input type="number" step="any" id="fEnt" oninput="saveCur()"></div>
+      <div class="box"><label>止損價 (SL)</label><input type="number" step="any" id="fSl" oninput="saveCur()"></div>
+      <div class="box"><label>止盈目標 (TP)</label><input type="number" step="any" id="fTp" oninput="saveCur()"></div>
+      <div class="box"><label>單筆風險 ($)</label><input type="number" step="any" id="fRisk" oninput="saveCur()"></div>
+      <div class="box"><label>實際損益 ($)</label><input type="number" step="any" id="fPnl" oninput="saveCur()"></div>
+      <div class="box"><label>預期盈虧比</label><div id="vRR" style="font-weight:700;color:var(--bl);padding-top:3px">1 : 0</div></div>
+      <div class="box"><label>實際賺賠比</label><div id="vR" style="font-weight:700;padding-top:3px">0 R</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong style="color:var(--bl);display:block;margin-bottom:8px">🔬 策略步驟拆解與盤面截圖</strong>
+    <div class="steps" id="stepsBox"></div>
+  </div>
+
+  <div class="card">
+    <strong style="color:var(--bl);display:block;margin-bottom:6px">📝 復盤總結與檢討</strong>
+    <textarea id="fNote" style="width:100%;min-height:80px;background:var(--sub);border:1px solid var(--bd);border-radius:6px;color:var(--tx);padding:8px" oninput="saveCur()"></textarea>
+  </div>
+</div>
+
+<!-- 圖片放大燈箱 -->
+<div id="lb" onclick="if(event.target===this)closeLB()">
+  <img id="lbImg" onwheel="zoomLB(event)">
+  <div style="color:#fff;margin-top:8px;font-size:13px">滾輪縮放圖片 | 點擊空白處或按 ESC 關閉</div>
+</div>
+
+<script>
+const DEF_STEPS = [
+  {t:"HTF 步驟1：確認大方向",d:"目前大時區結構方向為空方趨勢。",img:""},
+  {t:"HTF 步驟2：定位大時區 PDA",d:"找到大時區 FVG，價格已回踩該區域，切換至小時間級別。",img:""},
+  {t:"LTF 步驟1：尋找同向 MSS",d:"價格下跌並產生與大時區同向的空方 MSS。",img:""},
+  {t:"LTF 步驟2：標記首波 PDA",d:"標記該段小時間 MSS 留下的 FVG 與 OB。",img:""},
+  {t:"LTF 步驟3：等待回踩 PDA",d:"價格回踩上述小時間 PDA 區域。",img:""},
+  {t:"LTF 步驟4：確認順向 BOS",d:"價格繼續下跌產生 BOS，定位推動 BOS 的 OB。",img:""},
+  {t:"LTF 步驟5：BOS OB 進場與止損",d:"回踩 BOS OB 進場，止損放第一個 MSS 高點，TP 1:1/1.5/2。",img:""}
+];
+
+let db = JSON.parse(localStorage.getItem("smc_v4") || "null") || [{
+  id: Date.now(), title: "12/28 BTC 策略復盤", date: "2026-12-28", pair: "BTCUSDT.P",
+  strat: "", sess: "1H➔5M", dir: "空", res: "SL",
+  ent: 95000, sl: 95500, tp: 94000, risk: 100, pnl: -100,
+  note: "價格回踩 5M BOS OB 後進場，止損設於首個 MSS 高點。最終未延續跌勢觸及 SL。",
+  steps: JSON.parse(JSON.stringify(DEF_STEPS))
+}];
+let curId = db[0].id, hoverIdx = null, scale = 1;
+
+function persist(){ localStorage.setItem("smc_v4", JSON.stringify(db)); }
+function getCur(){ return db.find(x => x.id === curId) || db[0]; }
+
+function calc(r){
+  const rd = Math.abs(r.ent - r.sl), rw = Math.abs(r.ent - r.tp);
+  const rr = rd > 0 ? (rw / rd).toFixed(2) : "0.00";
+  const rv = r.risk > 0 ? (r.pnl / r.risk).toFixed(2) : "0.00";
+  return {rr, rv};
+}
+
+function renderSide(){
+  const el = document.getElementById("sideList");
+  el.innerHTML = db.map(r => {
+    const {rv} = calc(r);
+    const stratTxt = r.strat ? r.strat : "未填策略";
+    return `<div class="item ${r.id===curId?'act':''}" onclick="selRec(${r.id})">
+      <div><div style="font-weight:600">${r.title||'未命名'}</div><div style="font-size:11px;color:var(--mu)">${r.date} · ${stratTxt} · ${r.sess}</div></div>
+      <span class="${r.pnl>=0?'win':'loss'}">${rv}R</span>
+    </div>`;
+  }).join("");
+}
+
+function renderTable(){
+  const strats = [...new Set(db.map(x=>x.strat).filter(Boolean))];
+  const fs = document.getElementById("fltStrat"), curF = fs.value;
+  fs.innerHTML = '<option value="">全部策略</option>' + strats.map(s=>`<option value="${s}" ${s===curF?'selected':''}>${s}</option>`).join("");
+  const fSess = document.getElementById("fltSess").value;
+  const rows = db.filter(r => (!fs.value || r.strat===fs.value) && (!fSess || r.sess===fSess));
+  document.getElementById("tblBody").innerHTML = rows.map(r => {
+    const {rr, rv} = calc(r);
+    return `<tr onclick="selRec(${r.id})">
+      <td>${r.date}</td><td><strong>${r.pair}</strong></td><td>${r.strat || '-'}</td><td>${r.sess}</td>
+      <td class="${r.dir==='多'?'win':'loss'}">${r.dir}</td>
+      <td>${r.ent}</td><td>${r.sl}</td><td>${r.tp}</td><td>1:${rr}</td>
+      <td class="${r.pnl>=0?'win':'loss'}">${rv}R</td>
+      <td class="${r.pnl>=0?'win':'loss'}">${r.pnl}</td>
+      <td>${r.res}</td>
+    </tr>`;
+  }).join("");
+}
+
+function loadCur(){
+  const r = getCur(); curId = r.id;
+  document.getElementById("fTitle").value = r.title;
+  document.getElementById("fDate").value = r.date;
+  document.getElementById("fPair").value = r.pair;
+  document.getElementById("fStrat").value = r.strat || "";
+  document.getElementById("fSess").value = r.sess || "1H➔5M";
+  document.getElementById("fDir").value = r.dir;
+  document.getElementById("fRes").value = r.res;
+  document.getElementById("fEnt").value = r.ent;
+  document.getElementById("fSl").value = r.sl;
+  document.getElementById("fTp").value = r.tp;
+  document.getElementById("fRisk").value = r.risk;
+  document.getElementById("fPnl").value = r.pnl;
+  document.getElementById("fNote").value = r.note;
+  updCalcUI(r);
+  renderSteps(r);
+  renderSide();
+  renderTable();
+}
+
+function updCalcUI(r){
+  const {rr, rv} = calc(r);
+  document.getElementById("vRR").innerText = `1 : ${rr}`;
+  const vr = document.getElementById("vR");
+  vr.innerText = `${rv > 0 ? '+' : ''}${rv} R`;
+  vr.style.color = rv >= 0 ? "var(--gn)" : "var(--rd)";
+}
+
+function saveCur(){
+  const r = getCur();
+  r.title = document.getElementById("fTitle").value;
+  r.date = document.getElementById("fDate").value;
+  r.pair = document.getElementById("fPair").value;
+  r.strat = document.getElementById("fStrat").value;
+  r.sess = document.getElementById("fSess").value;
+  r.dir = document.getElementById("fDir").value;
+  r.res = document.getElementById("fRes").value;
+  r.ent = parseFloat(document.getElementById("fEnt").value)||0;
+  r.sl = parseFloat(document.getElementById("fSl").value)||0;
+  r.tp = parseFloat(document.getElementById("fTp").value)||0;
+  r.risk = parseFloat(document.getElementById("fRisk").value)||0;
+  r.pnl = parseFloat(document.getElementById("fPnl").value)||0;
+  r.note = document.getElementById("fNote").value;
+  updCalcUI(r); persist(); renderSide(); renderTable();
+}
+
+function renderSteps(r){
+  document.getElementById("stepsBox").innerHTML = r.steps.map((s, i) => `
+    <div class="step">
+      <div>
+        <strong>${s.t}</strong>
+        <textarea oninput="updStep(${i}, this.value)">${s.d}</textarea>
+      </div>
+      <div class="img-box ${s.img?'has':''}" onmouseenter="hoverIdx=${i}" onmouseleave="hoverIdx=null" onclick="if(!this.classList.contains('has'))document.getElementById('fi_${i}').click()">
+        <input type="file" id="fi_${i}" accept="image/*" class="hide" onchange="upImg(${i}, this)">
+        <div class="ph" style="color:var(--mu);font-size:12px">📸 點擊上傳或懸停按 Ctrl+V 貼圖</div>
+        <img src="${s.img}" onclick="event.stopPropagation();openLB('${s.img}')">
+        <div class="img-tools no-print">
+          <button class="btn" onclick="event.stopPropagation();openLB('${s.img}')">🔍放大</button>
+          <button class="btn" style="color:var(--rd)" onclick="event.stopPropagation();delImg(${i})">✕</button>
+        </div>
+      </div>
+    </div>
+  `).join("");
+}
+
+function updStep(i, val){ getCur().steps[i].d = val; persist(); }
+function upImg(i, inp){
+  if(!inp.files[0]) return;
+  const rd = new FileReader();
+  rd.onload = e => { getCur().steps[i].img = e.target.result; persist(); renderSteps(getCur()); };
+  rd.readAsDataURL(inp.files[0]);
+}
+function delImg(i){ getCur().steps[i].img = ""; persist(); renderSteps(getCur()); }
+
+document.addEventListener("paste", e => {
+  if(hoverIdx === null) return;
+  for(let item of (e.clipboardData||e.originalEvent.clipboardData).items){
+    if(item.type.indexOf("image") !== -1){
+      const rd = new FileReader();
+      rd.onload = ev => { getCur().steps[hoverIdx].img = ev.target.result; persist(); renderSteps(getCur()); };
+      rd.readAsDataURL(item.getAsFile());
+    }
+  }
+});
+
+function openLB(src){ if(!src)return; scale=1; const img=document.getElementById("lbImg"); img.src=src; img.style.transform="scale(1)"; document.getElementById("lb").style.display="flex"; }
+function closeLB(){ document.getElementById("lb").style.display="none"; }
+function zoomLB(e){ e.preventDefault(); scale = Math.min(4, Math.max(0.5, scale + (e.deltaY < 0 ? 0.2 : -0.2))); document.getElementById("lbImg").style.transform = `scale(${scale})`; }
+document.addEventListener("keydown", e => { if(e.key==="Escape") closeLB(); });
+
+function selRec(id){ curId = id; loadCur(); }
+function addRec(){
+  const n = { id: Date.now(), title: "新交易復盤", date: new Date().toISOString().slice(0,10), pair: "BTCUSDT.P", strat: "", sess: "1H➔5M", dir: "空", res: "TP", ent: 0, sl: 0, tp: 0, risk: 100, pnl: 0, note: "", steps: JSON.parse(JSON.stringify(DEF_STEPS)) };
+  db.unshift(n); curId = n.id; persist(); loadCur();
+}
+function delCur(){ if(db.length<=1)return alert("至少保留一筆紀錄"); db = db.filter(x=>x.id!==curId); curId = db[0].id; persist(); loadCur(); }
+function toggleTable(){ document.getElementById("tableCard").classList.toggle("hide"); }
+function exportJSON(){ const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(db)],{type:"application/json"})); a.download = "BTC_SMC_Reviews_v4.json"; a.click(); }
+function importJSON(inp){ if(!inp.files[0])return; const rd = new FileReader(); rd.onload = e => { db = JSON.parse(e.target.result); curId = db[0].id; persist(); loadCur(); }; rd.readAsText(inp.files[0]); }
+
+loadCur();
+</script>
+</body>
+</html>
